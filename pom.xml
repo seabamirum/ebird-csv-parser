@@ -32,7 +32,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.14.0</version>
+        <version>3.14.1</version>
         <configuration>
           <release>21</release>
         </configuration>
@@ -48,7 +48,7 @@
 	<dependency>
 	    <groupId>org.apache.commons</groupId>
 	    <artifactId>commons-lang3</artifactId>
-	    <version>3.18.0</version>
+	    <version>3.19.0</version>
 	</dependency>
 
 	<!-- https://mvnrepository.com/artifact/org.slf4j/slf4j-api -->
@@ -61,13 +61,13 @@
 	<dependency>
 	    <groupId>de.siegmar</groupId>
 	    <artifactId>fastcsv</artifactId>
-	    <version>4.0.0</version>
+	    <version>4.1.0</version>
 	</dependency>
 	
 	<dependency>
 	    <groupId>org.projectlombok</groupId>
 	    <artifactId>lombok</artifactId>
-	    <version>1.18.40</version>
+	    <version>1.18.42</version>
 	</dependency>
 
 	
