@@ -1,4 +1,4 @@
-package fun.seabird;
+package dev.seabird;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -18,25 +18,46 @@ import org.apache.commons.lang3.time.StopWatch;
 
 import de.siegmar.fastcsv.reader.CsvReader;
 import de.siegmar.fastcsv.reader.CsvRecord;
+import de.siegmar.fastcsv.reader.FieldMismatchStrategy;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Utility class for parsing eBird personal data CSV export files.
+ */
 @Slf4j
 public final class EbirdCsvParser 
 {	
 	private EbirdCsvParser () {}
 	
-	public enum PreSort {NONE,DATE}	
+	/**
+	 * Specifies whether CSV records should be pre-sorted before being processed.
+	 */
+	public enum PreSort
+	{
+		/** Process records in the order they appear in the file, without sorting. */
+		NONE,
+
+		/** Read all records into memory first and sort them by observation date/time before processing. */
+		DATE
+	}
 	
 	private static final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("hh:mm a");
 	
 	private static final AtomicInteger linesProcessed = new AtomicInteger(0);	
 	
 	/**
-	 * Parses the date and time fields from a CSV record and returns a LocalDateTime object representing the combined datetime value. 
-	 * If the time is not defined, assumes midnight.
+	 * Extracts a sortable {@link LocalDateTime} from a raw CSV record, combining the
+	 * observation date (field 11) and observation time (field 12).
+	 * <p>
+	 * If the time field is blank, the time defaults to midnight. The header row
+	 * (line number 1) is given a value of {@link LocalDateTime#MIN} so that it
+	 * sorts first and can be easily identified/skipped downstream.
+	 * <p>
+	 * Used as the sort key when {@link PreSort#DATE} is requested in
+	 * {@link #parseCsv(Path, Consumer, PreSort)}.
 	 *
-	 * @param record The CsvRecord representing a single row of data in the CSV file.
-	 * @return A LocalDateTime object representing the combined date and time parsed from the CSV record.
+	 * @param record the raw CSV record to extract a date/time from
+	 * @return the parsed observation date/time, or {@link LocalDateTime#MIN} for the header row
 	 */
 	private static LocalDateTime parseSubDate(CsvRecord record)
 	{
@@ -50,13 +71,26 @@ public final class EbirdCsvParser
 			obsTime = LocalTime.parse(record.getField(12),timeFormatter);
 		
 		return LocalDate.parse(record.getField(11)).atTime(obsTime);
-	}
+	}	
 	
 	/**
-	 * Parses a single CSV record and constructs an EbirdCsvRow object from the record's fields.
+	 * Converts a single raw CSV record into an {@link EbirdCsvRow}.
+	 * <p>
+	 * Maps each column by fixed field index to the corresponding property:
+	 * submission ID, common/scientific name, taxonomic order, count, subnational
+	 * codes/names, location ID/name, coordinates, date, time, protocol, duration,
+	 * complete-checklist flag, distance, area, party size, and breeding code.
+	 * <p>
+	 * The header row (line number 1) is skipped and returns {@code null}. Several
+	 * trailing fields (distance, area, party size, breeding code, asset IDs) are
+	 * only present in newer eBird export formats and are only parsed if the
+	 * record actually contains that many fields; otherwise they are left unset.
+	 * The duration field defaults to {@code 0} rather than {@code null} if blank.
+	 * Asset IDs are parsed from a space-separated string (field 22) into a list
+	 * of {@link Long} values.
 	 *
-	 * @param record The CsvRecord representing a single row of data in the CSV file.
-	 * @return An EbirdCsvRow object constructed from the CSV record.
+	 * @param record the raw CSV record to convert
+	 * @return the parsed {@link EbirdCsvRow}, or {@code null} if {@code record} is the header row
 	 */
 	private static EbirdCsvRow parseCsvLine(CsvRecord record) 
 	{
@@ -118,17 +152,25 @@ public final class EbirdCsvParser
 	}	
 	
 	/**
-	 * Parses a CSV file containing eBird observation data and processes each row according to the specified {@code rowProcessor}.
-	 * The method allows for pre-sorting of data based on the observation date and supports processing in either single-threaded
-	 * or multi-threaded mode as specified by the {@code mode} parameter.
+	 * Parses an eBird CSV export file, converting each data row into an {@link EbirdCsvRow}
+	 * and passing it to the supplied {@code rowProcessor} for handling.
+	 * <p>
+	 * The file is read using a {@link CsvReader} configured to ignore mismatched field counts.
+	 * If {@code preSort} is {@link PreSort#DATE}, all records are first read into memory and
+	 * sorted by their parsed observation date/time (see {@link EbirdCsvParser#parseSubDate})
+	 * before being processed; otherwise, records are streamed and processed in file order
+	 * without loading the entire file into memory.
+	 * <p>
+	 * The header row (which does not parse into a valid {@link EbirdCsvRow}) is skipped
+	 * automatically. The number of successfully processed rows is tracked via
+	 * {@code linesProcessed} and logged, along with elapsed processing time, once parsing
+	 * completes.
 	 *
-	 * @param csvFile The path to the CSV file to be parsed. Must not be {@code null}.
-	 * @param rowProcessor A {@link Consumer} that processes each parsed row of the CSV file. The consumer receives an instance
-	 *                     of {@link EbirdCsvRow}, which represents the parsed data of each row. Must not be {@code null}.	 
-	 * @param preSort Specifies the pre-sorting method to be applied to the CSV data before processing. If set to
-	 *                {@link PreSort#DATE}, the data will be sorted by observation date prior to processing; otherwise, the
-	 *                data is processed in the order it appears in the file.
-	 * @throws IOException If an I/O error occurs while reading the CSV file.
+	 * @param csvFile the path to the eBird CSV file to parse
+	 * @param rowProcessor a callback invoked once for each parsed, non-header data row
+	 * @param preSort whether the records should be sorted by date/time before processing
+	 *                (loading all records into memory), or processed in streaming file order
+	 * @throws IOException if the CSV file cannot be read or parsed
 	 */
 	public static void parseCsv(Path csvFile,Consumer<EbirdCsvRow> rowProcessor,PreSort preSort) throws IOException
 	{
@@ -136,7 +178,7 @@ public final class EbirdCsvParser
 		
 		linesProcessed.set(0);
 		
-		try (CsvReader<CsvRecord> csvParser = CsvReader.builder().allowMissingFields(true).ofCsvRecord(csvFile)) 
+		try (CsvReader<CsvRecord> csvParser = CsvReader.builder().missingFieldStrategy(FieldMismatchStrategy.IGNORE).ofCsvRecord(csvFile)) 
 		{
 			StopWatch stopwatch = StopWatch.createStarted();
 			

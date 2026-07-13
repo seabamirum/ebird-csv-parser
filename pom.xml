@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>fun.seabird</groupId>
   <artifactId>ebird-csv-parser</artifactId>
-  <version>0.0.6</version>
+  <version>0.0.7</version>
   <name>ebird-csv-parser</name>
   
    <build>
@@ -32,7 +32,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.14.1</version>
+        <version>3.15.0</version>
         <configuration>
           <release>21</release>
         </configuration>
@@ -55,19 +55,19 @@
 	<dependency>
 	    <groupId>org.slf4j</groupId>
 	    <artifactId>slf4j-api</artifactId>
-	    <version>2.0.17</version>
+	    <version>2.0.18</version>
 	</dependency>
 	
 	<dependency>
 	    <groupId>de.siegmar</groupId>
 	    <artifactId>fastcsv</artifactId>
-	    <version>4.1.0</version>
+	    <version>4.3.1</version>
 	</dependency>
 	
 	<dependency>
 	    <groupId>org.projectlombok</groupId>
 	    <artifactId>lombok</artifactId>
-	    <version>1.18.42</version>
+	    <version>1.18.46</version>
 	</dependency>
 
 	
